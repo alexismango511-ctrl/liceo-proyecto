@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BuenStock - Sistema de Control Total</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root {
+            --bg: #f8fafc; --card: #ffffff; --text: #0f172a; --accent: #2563eb; 
+            --success: #10b981; --danger: #ef4444; --border: #cbd5e1;
+        }
+        [data-theme="dark"] {
+            --bg: #0f172a; --card: #1e293b; --text: #f1f5f9; --border: #334155;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif; margin: 0; padding: 20px; transition: 0.3s;
+            color: var(--text); background: var(--bg); min-height: 100vh;
+        }
+
+        #main-content { display: none; max-width: 1100px; margin: 0 auto; }
+
+        .logo-principal {
+            width: 150px; height: 150px; margin: 0 auto 10px;
+            background-image: url('image_711a27.png'); 
+            background-size: contain; background-repeat: no-repeat; background-position: center;
+        }
+        
+        .mini-logo { 
+            width: 40px; height: 40px; 
+            background-image: url('image_711a27.png'); 
+            background-size: contain; background-repeat: no-repeat;
+        }
+
+        .header { display: flex; justify-content: space-between; align-items: center; background: var(--card); padding: 15px; border-radius: 12px; border: 1px solid var(--border); margin-bottom: 20px; }
+        .stats-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px; margin-bottom: 20px; }
+        .stat-card { background: var(--card); padding: 20px; border-radius: 12px; border: 1px solid var(--border); text-align: center; }
+
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 15px; }
+        .product-card { background: var(--card); padding: 20px; border-radius: 12px; border: 1px solid var(--border); position: relative; }
+        .id-badge { font-size: 10px; background: var(--accent); color: white; padding: 2px 8px; border-radius: 4px; position: absolute; top: 10px; right: 10px; font-weight: bold; }
+
+        .input-style { width: 100%; padding: 12px; margin-bottom: 10px; border-radius: 8px; border: 1px solid var(--border); background: rgba(0,0,0,0.05); color: var(--text); box-sizing: border-box; }
+        .btn { padding: 10px 15px; border-radius: 8px; border: none; cursor: pointer; font-weight: bold; color: white; display: flex; align-items: center; gap: 8px; justify-content: center; }
+
+        .theme-btn { position: fixed; bottom: 20px; right: 20px; width: 50px; height: 50px; border-radius: 50%; background: var(--text); color: var(--bg); border:none; z-index: 100; cursor: pointer; font-size: 20px; }
+        .cart-float { position: fixed; bottom: 20px; left: 20px; background: var(--success); color: white; padding: 15px 25px; border-radius: 50px; border:none; z-index: 100; cursor: pointer; font-weight: bold; }
+
+        .modal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); z-index:2000; align-items:center; justify-content:center; backdrop-filter: blur(4px); }
+        .factura-box { background:white; color:#000; padding:25px; width:300px; border-radius:4px; font-family: monospace; border: 1px solid #000; }
+
+        .log-item { padding: 8px; border-bottom: 1px solid var(--border); font-size: 12px; }
+        .log-item b { color: var(--accent); }
+
+        @media print { .no-print { display: none !important; } body { background: white !important; } }
+    </style>
+</head>
+<body data-theme="light">
+
+    <button class="theme-btn no-print" onclick="toggleTheme()"><i id="t-icon" class="fas fa-moon"></i></button>
+    <button id="cart-btn" class="cart-float no-print" onclick="finalizarVenta()" style="display:none">
+        🛒 Carrito (<span id="cart-count">0</span>)
+    </button>
+
+    <div id="login-screen" style="max-width:340px; margin: 12vh auto; text-align: center;">
+        <div class="logo-principal"></div>
+        <h1 style="color:var(--accent); margin:0 0 25px 0;">BuenStock</h1>
+        <input type="password" id="access-pass" class="input-style" placeholder="Contraseña de acceso">
+        <button class="btn" style="background:var(--accent); width:100%" onclick="entrar()">ENTRAR AL SISTEMA</button>
+    </div>
+
+    <div id="main-content">
+        <div class="header no-print">
+            <div style="display:flex; align-items:center; gap:15px">
+                <div class="mini-logo"></div>
+                <h3 id="role-tag" style="margin:0; text-transform: uppercase; color:var(--accent)"></h3>
+            </div>
+            <button class="btn" style="background:var(--danger)" onclick="location.reload()">SALIR</button>
+        </div>
+
+        <div id="stats-area" class="stats-bar" style="display:none">
+            <div class="stat-card">
+                <small>CAJA TOTAL</small>
+                <div id="caja-val" style="font-size:26px; font-weight:bold; color:var(--success)">Bs. 0.00</div>
+            </div>
+            <div class="stat-card">
+                <small>VALOR INVENTARIO</small>
+                <div id="inv-val" style="font-size:26px; font-weight:bold; color:var(--accent)">Bs. 0.00</div>
+            </div>
+        </div>
+
+        <div id="admin-panel" class="stat-card no-print" style="display:none; margin-bottom: 20px; text-align: left;">
+            <h3 style="margin-top:0"><i class="fas fa-plus-circle"></i> Agregar Mercancía</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px;">
+                <input type="text" id="inName" class="input-style" placeholder="Nombre">
+                <input type="number" id="inStock" class="input-style" placeholder="Stock">
+                <input type="number" id="inCost" class="input-style" placeholder="Costo">
+                <input type="number" id="inPrice" class="input-style" placeholder="Venta">
+                <button class="btn" style="background:var(--accent)" onclick="crear()">REGISTRAR</button>
+            </div>
+        </div>
+
+        <input type="text" id="search" class="input-style no-print" placeholder="🔍 Buscar por nombre o ID..." onkeyup="render()">
+        
+        <div id="grid-container" class="grid no-print"></div>
+
+        <div id="audit-panel" class="stat-card" style="display:none; margin-top:20px; text-align: left;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px">
+                <h3><i class="fas fa-history"></i> Historial Detallado</h3>
+                <div class="no-print" style="display:flex; gap:10px">
+                    <button class="btn" style="background:var(--accent)" onclick="window.print()"><i class="fas fa-file-pdf"></i> PDF</button>
+                    <button class="btn" style="background:var(--danger)" onclick="limpiar()"><i class="fas fa-trash"></i> REINICIAR</button>
+                </div>
+            </div>
+            <div id="log-list" style="max-height: 250px; overflow-y: auto; border-top: 1px solid var(--border);"></div>
+        </div>
+    </div>
+
+    <div id="modal-ticket" class="modal">
+        <div class="factura-box">
+            <h2 style="text-align:center; margin:0; color:#2563eb">BuenStock</h2>
+            <p id="t-date" style="font-size:11px; text-align:center; margin-bottom:10px"></p>
+            <hr>
+            <div id="t-items"></div>
+            <hr>
+            <h3 id="t-total" style="text-align:right"></h3>
+            <button class="btn no-print" style="background:#000; width:100%; margin-top:10px" onclick="cerrarFactura()">CERRAR</button>
+        </div>
+    </div>
+
+    <script>
+        let db = JSON.parse(localStorage.getItem('buenstock_v17')) || { prods: [], logs: [], cash: 0 };
+        const passw = { administrador: "33418860", jefe: "33763340", cajera: "5555" };
+        let cart = []; let role = "";
+
+        function entrar() {
+            const val = document.getElementById('access-pass').value;
+            for (let r in passw) if (passw[r] === val) role = r;
+            if (!role) return alert("Contraseña incorrecta");
+            document.getElementById('login-screen').style.display = 'none';
+            document.getElementById('main-content').style.display = 'block';
+            document.getElementById('role-tag').innerText = "Personal: " + role;
+            document.getElementById('cart-btn').style.display = 'block';
+            if (role !== "cajera") {
+                document.getElementById('stats-area').style.display = 'grid';
+                document.getElementById('audit-panel').style.display = 'block';
+                if (role === "administrador") document.getElementById('admin-panel').style.display = 'block';
+            }
+            render();
+        }
+
+        function toggleTheme() {
+            const b = document.body;
+            const isDark = b.getAttribute('data-theme') === 'dark';
+            b.setAttribute('data-theme', isDark ? 'light' : 'dark');
+            document.getElementById('t-icon').className = isDark ? 'fas fa-moon' : 'fas fa-sun';
+        }
+
+        function crear() {
+            const n = document.getElementById('inName').value;
+            const s = parseInt(document.getElementById('inStock').value) || 0;
+            const c = parseFloat(document.getElementById('inCost').value) || 0;
+            const p = parseFloat(document.getElementById('inPrice').value) || 0;
+            if (n) {
+                db.prods.push({ id: Math.floor(1000 + Math.random() * 9000), name: n, stock: s, cost: c, price: p });
+                save();
+                ['inName', 'inStock', 'inCost', 'inPrice'].forEach(id => document.getElementById(id).value = "");
+            }
+        }
+
+        function remove(idx) { if(confirm("¿Eliminar producto?")) { db.prods.splice(idx, 1); save(); } }
+
+        function buy(idx) {
+            const p = db.prods[idx];
+            if (p.stock > 0) {
+                const ex = cart.find(i => i.idx === idx);
+                if (ex) ex.q++; else cart.push({ idx, n: p.name, q: 1, pr: p.price });
+                p.stock--;
+                save();
+            } else alert("Agotado");
+        }
+
+        function finalizarVenta() {
+            if (cart.length === 0) return;
+            let total = cart.reduce((a, b) => a + (b.q * b.pr), 0);
+            let detalle = cart.map(i => `${i.q}x ${i.n}`).join(', ');
+            
+            db.cash = (Number(db.cash) || 0) + total;
+            // HISTORIAL CON NOMBRE, FECHA Y HORA
+            db.logs.unshift({ 
+                fecha: new Date().toLocaleDateString(),
+                hora: new Date().toLocaleTimeString(),
+                desc: detalle,
+                monto: total.toFixed(2)
+            });
+
+            document.getElementById('t-date').innerText = new Date().toLocaleString();
+            document.getElementById('t-items').innerHTML = cart.map(i => `<div style="display:flex;justify-content:space-between"><span>${i.q}x ${i.n}</span><span>${(i.q*i.pr).toFixed(2)}</span></div>`).join('');
+            document.getElementById('t-total').innerText = "TOTAL: Bs. " + total.toFixed(2);
+            document.getElementById('modal-ticket').style.display = 'flex';
+            cart = []; save();
+        }
+
+        function limpiar() { if(confirm("¿Reiniciar todo?")) { db = { prods: [], logs: [], cash: 0 }; save(); } }
+        function cerrarFactura() { document.getElementById('modal-ticket').style.display = 'none'; }
+        function save() { 
+            localStorage.setItem('buenstock_v17', JSON.stringify(db)); 
+            document.getElementById('cart-count').innerText = cart.reduce((a,b) => a + b.q, 0);
+            render(); 
+        }
+
+        function render() {
+            const grid = document.getElementById('grid-container');
+            const term = document.getElementById('search').value.toLowerCase();
+            grid.innerHTML = ""; let vInv = 0;
+
+            db.prods.forEach((p, i) => {
+                vInv += (p.cost * p.stock);
+                if (p.name.toLowerCase().includes(term) || p.id.toString().includes(term)) {
+                    grid.innerHTML += `
+                        <div class="product-card">
+                            <span class="id-badge">ID: ${p.id}</span>
+                            <h4>${p.name}</h4>
+                            <p style="font-size:18px; font-weight:bold; color:var(--success)">Bs. ${p.price.toFixed(2)}</p>
+                            <p style="font-size:12px">Existencia: ${p.stock}</p>
+                            <button class="btn" style="background:var(--accent); width:100%; margin-top:10px" onclick="buy(${i})">VENDER</button>
+                            ${role === 'administrador' ? `<i class="fas fa-trash-alt" style="color:var(--danger); position:absolute; bottom:20px; right:20px; cursor:pointer" onclick="remove(${i})"></i>` : ''}
+                        </div>`;
+                }
+            });
+
+            if (role !== "cajera") {
+                document.getElementById('caja-val').innerText = "Bs. " + (Number(db.cash) || 0).toFixed(2);
+                document.getElementById('inv-val').innerText = "Bs. " + vInv.toFixed(2);
+                document.getElementById('log-list').innerHTML = db.logs.map(l => `
+                    <div class="log-item">
+                        <b>[${l.fecha} - ${l.hora}]</b><br>
+                        Vendido: ${l.desc} <br>
+                        <span style="color:var(--success)">Ingreso: Bs. ${l.monto}</span>
+                    </div>`).join('');
+            }
+        }
+    </script>
+</body>
+</html>
